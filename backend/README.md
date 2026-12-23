@@ -1,6 +1,6 @@
 # 시장에 가면 — BE1·BE2 백엔드
 
-Java 21 / Spring Boot 4.1.2 / Gradle Groovy / JPA / Flyway / springdoc 3.2.0.
+Java 21 / Spring Boot 4.1.4 / Gradle Groovy / JPA / Flyway / springdoc 3.2.0.
 
 ## 실행
 
@@ -17,7 +17,7 @@ JDK 21을 사용한다. macOS에서는 `export JAVA_HOME=$(/usr/libexec/java_hom
 - 최초 시작에만 userId 1 / 닉네임 승우 / 1,000코인 생성. 재시작 시 덮어쓰지 않는다.
 - 장비·구매 횟수는 처음에 비어 있다. 문서 예시의 샘플 구매를 실제 기록으로 넣지 않는다.
 - Initial level 1, exp 0, next threshold 100. Existing main-branch experience and level-up logic is preserved.
-- 개인 API는 선택한 게스트별로 처리하고 AI 대기열은 공용이다. 인증 기능이 아니며 기본적으로 localhost에만 바인딩한다.
+- 개인 API는 ID와 별도의 `X-Guest-Token`으로 게스트를 확인하고 AI 대기열은 공용이다. ID 1은 공개 발표 데모 계정이다. Flyway V7은 기존 게스트를 보존하고 토큰 해시를 추가한다. 이전 브라우저는 최초 요청에서 토큰을 등록하므로 그 이전에는 기존 ID 소지자의 소유를 별도로 확인할 방법이 없다. 기본적으로 localhost에만 바인딩한다.
 
 ## 테스트와 빌드
 
@@ -103,7 +103,7 @@ DB 계정·네트워크·사용자 격리·인증은 실제 배포 전에 별도
 - frontend 및 Figma 원본은 변경하지 않았다.
 
 ## 일일 미션 배포 순서
-V3 daily_activities 테이블과 browse API를 포함한 백엔드를 먼저 배포하고 프론트를 배포한다. 기존 V1/V2나 운영 기록을 삭제하지 않는다. 운영 MariaDB에서 V3 적용 확인은 배포 담당자가 수행한다. X-User-Id로 선택한 게스트별 진행도·잔액을 분리한다. 헤더가 없으면 기본 사용자 1이다.
+V3 daily_activities 테이블과 browse API를 포함한 백엔드를 먼저 배포하고 프론트를 배포한다. 기존 V1/V2나 운영 기록을 삭제하지 않는다. 운영 MariaDB에서 V3 적용 확인은 배포 담당자가 수행한다. 개인 게스트는 X-User-Id와 X-Guest-Token으로 진행도·잔액을 분리한다. 헤더가 없으면 공유 발표 사용자 1이다. V7 백엔드 전에 토큰 헤더를 전송하는 프론트를 배포한다.
 
 시연 초기화 API는 주문·리뷰·구매 진행도·보상 수령 내역과 함께 가게 둘러보기·모자 착용 활동 기록도 삭제한다. 초기화 후 미션은 0부터 다시 진행한다.
 

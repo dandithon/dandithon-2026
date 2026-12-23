@@ -6,6 +6,7 @@ import java.util.Map;
 public class GuestUser {
     @Id private Long id;
     @Column(nullable=false, length=32) private String nickname;
+    @Column(name="credential_hash", length=64) private String credentialHash;
     @Column(nullable=false) private long balance;
     @Column(name="user_level", nullable=false) private int level;
     @Column(nullable=false) private long exp;
@@ -21,6 +22,8 @@ public class GuestUser {
     private java.util.Set<String> favorites = new java.util.LinkedHashSet<>();
     protected GuestUser() {}
     public GuestUser(long id) { this.id=id; nickname=id==1L?"승우":"게스트"+id; balance=1000; level=1; exp=0; nextLevelExp=100; }
+    String credentialHash() { return credentialHash; }
+    void bindCredentialHash(String hash) { credentialHash = hash; }
     public Long getId() { return id; }
     public String getNickname() { return nickname; }
     public long getBalance() { return balance; }

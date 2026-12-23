@@ -8,8 +8,10 @@ test('guest id switching updates request headers', async () => {
   assert.equal(getGuestId(), '1');
 
   let sentHeader = null;
+  let sentCredential = null;
   const mockFetch = async (url, options) => {
     sentHeader = options.headers['X-User-Id'];
+    sentCredential = options.headers['X-Guest-Token'];
     return {
       ok: true,
       json: async () => ({ success: true, data: { userId: Number(sentHeader), balance: 1000 } }),
@@ -23,17 +25,23 @@ test('guest id switching updates request headers', async () => {
     const client = createClient('http://test-server/api/v1');
     await client('/users/me');
     assert.equal(sentHeader, '1');
+    assert.equal(sentCredential, undefined);
 
     setGuestId('42');
     assert.equal(getGuestId(), '42');
     await client('/users/me');
     assert.equal(sentHeader, '42');
+    assert.match(sentCredential, /^[0-9a-f]{64}$/);
+    const credential = sentCredential;
+    await client('/users/me');
+    assert.equal(sentCredential, credential);
 
     setGuestId(null);
     const generated = getGuestId();
     assert.ok(Number(generated) >= 2 && Number(generated) <= 1_000_000_000_000);
     await client('/users/me');
     assert.equal(sentHeader, generated);
+    assert.notEqual(sentCredential, credential);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -37,7 +37,7 @@ class ReviewPhotoIntegrationTest {
         String boundary="PhotoTestBoundary";var body=new ByteArrayOutputStream();
         body.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"orderId\"\r\n\r\n"+orderId+"\r\n--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"../../image.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         body.write(bytes);body.write(("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8));
-        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/review-photos")).header("X-User-Id",Long.toString(guest)).header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),HttpResponse.BodyHandlers.ofByteArray());
+        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/review-photos")).header("X-User-Id",Long.toString(guest)).header("X-Guest-Token",String.format("%064x",guest)).header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),HttpResponse.BodyHandlers.ofByteArray());
     }
     String url(HttpResponse<byte[]> response){assertThat(response.statusCode()).as(new String(response.body(),StandardCharsets.UTF_8)).isEqualTo(200);return mapper.readTree(response.body()).path("data").path("url").asText();}
     @Test void phonePhotoUploadsRendersAndSurvivesReviewReloadThenDeletesWithReview()throws Exception{
@@ -64,7 +64,7 @@ class ReviewPhotoIntegrationTest {
         profile.resetDemo();assertThat(photos.count()).isZero();
     }
     JsonNode guest(String method,String path,Object body,long id,int status)throws Exception {
-        var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1"+path)).header("X-User-Id",Long.toString(id)).header("Content-Type","application/json").header("Idempotency-Key","same-key");
+        var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1"+path)).header("X-User-Id",Long.toString(id)).header("X-Guest-Token",String.format("%064x",id)).header("Content-Type","application/json").header("Idempotency-Key","same-key");
         var response=client.send(b.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);return mapper.readTree(response.body()).path("data");
     }
