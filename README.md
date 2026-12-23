@@ -255,7 +255,7 @@ Mock 주문 상태 데이터를 활용합니다.
 | **상태 확인 (Health)** | `GET /api/v1/users/me` | 게스트 사용자 및 시스템 상태 확인 |
 
 > [!NOTE]
-> 클라우드 배포 서버에는 프론트엔드 연동을 위한 전역 CORS(`allowedOriginPatterns("*")`, `Idempotency-Key` 헤더 노출) 설정이 적용되어 있어 로컬 개발 서버(`localhost:5173`) 및 배포 웹 클라이언트에서 즉시 통신이 가능합니다.
+> CORS는 기본적으로 운영 프론트엔드, 프로젝트의 Vercel 미리보기 및 로컬 개발 서버에 한해 허용합니다. 추가 프론트엔드 도메인은 백엔드 `CORS_ALLOWED_ORIGINS` 환경변수에 쉼표로 구분해 설정합니다. 브라우저의 인증 쿠키를 허용하지 않으며 `Idempotency-Key` 헤더는 계속 노출합니다.
 
 ---
 
