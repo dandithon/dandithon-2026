@@ -1,5 +1,6 @@
 let customGuestId = null;
 const maxGuestId = 1_000_000_000_000;
+const guestTokens = new Map();
 
 export function isGuestId(id) {
   return /^[1-9]\d*$/.test(id) && Number(id) <= maxGuestId;
@@ -37,6 +38,34 @@ export function getGuestId() {
   return id;
 }
 
+
+function readOrCreateGuestToken(guestId) {
+  if (guestTokens.has(guestId)) return guestTokens.get(guestId);
+  const key = `dandi-guest-token:${guestId}`;
+  let token;
+  try {
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (stored && /^[0-9a-f]{64}$/.test(stored)) token = stored;
+  } catch {}
+  if (!token) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), value =>
+      value.toString(16).padStart(2, '0')).join('');
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(key, token);
+    } catch {}
+  }
+  guestTokens.set(guestId, token);
+  return token;
+}
+
+async function getGuestToken(guestId) {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request(`dandi-guest-credential:${guestId}`, () =>
+      readOrCreateGuestToken(guestId));
+  }
+  return readOrCreateGuestToken(guestId);
+}
+
 export function createClient(baseUrl, resolveGuestId = getGuestId) {
   return async function request(path, {method='GET', body, headers={}}={}) {
     if (!baseUrl) throw Error('VITE_API_BASE_URL 설정을 확인해 주세요.');
@@ -44,6 +73,7 @@ export function createClient(baseUrl, resolveGuestId = getGuestId) {
     const multipart=typeof FormData!=='undefined'&&body instanceof FormData;
     const guestId = resolveGuestId();
     const guestHeaders = guestId ? {'X-User-Id': guestId} : {};
+    if (guestId && String(guestId) !== '1') guestHeaders['X-Guest-Token'] = await getGuestToken(String(guestId));
     try {
       response = await fetch(baseUrl.replace(/\/+$/, '') + path, {
         method, headers:body&&!multipart ? {'Content-Type':'application/json', ...guestHeaders, ...headers} : {...guestHeaders, ...headers},

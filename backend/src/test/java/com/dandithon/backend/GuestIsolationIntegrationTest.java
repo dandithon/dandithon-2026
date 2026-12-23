@@ -52,6 +52,7 @@ public class GuestIsolationIntegrationTest {
         builder.header("Content-Type", "application/json");
         if (userId != null) {
             builder.header("X-User-Id", String.valueOf(userId));
+            if (userId != 1L) builder.header("X-Guest-Token", String.format("%064x", userId));
         }
         if (idempotencyKey != null) {
             builder.header("Idempotency-Key", idempotencyKey);
@@ -63,6 +64,42 @@ public class GuestIsolationIntegrationTest {
     private JsonNode json(HttpResponse<String> response, int expectedStatus) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(expectedStatus);
         return mapper.readTree(response.body());
+    }
+
+    @Test
+    void personalGuestRejectsMissingAndIncorrectCredential() throws Exception {
+        var endpoint = URI.create("http://127.0.0.1:" + port + "/api/v1/users/me");
+        var missing = HttpRequest.newBuilder(endpoint).header("X-User-Id", "101").GET().build();
+        assertThat(client.send(missing, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        json(send("GET", "/users/me", null, 101L, null), 200);
+        var wrong = HttpRequest.newBuilder(endpoint).header("X-User-Id", "101")
+                .header("X-Guest-Token", String.format("%064x", 102)).GET().build();
+        assertThat(client.send(wrong, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+        json(send("GET", "/users/me", null, 101L, null), 200);
+    }
+
+    @Test
+    void legacyGuestEnrollsOnceWithoutLosingExistingBalance() throws Exception {
+        var legacy = new com.dandithon.backend.user.GuestUser(103L);
+        legacy.reward(200L);
+        users.saveAndFlush(legacy);
+        var enrolled = json(send("GET", "/users/me", null, 103L, null), 200).path("data");
+        assertThat(enrolled.path("balance").asLong()).isEqualTo(1200L);
+        var wrong = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/users/me"))
+                .header("X-User-Id", "103").header("X-Guest-Token", String.format("%064x", 104))
+                .GET().build();
+        assertThat(client.send(wrong, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void simultaneousRequestsWithTheSameCredentialEnrollOneGuest() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/users/me"))
+                .header("X-User-Id", "105").header("X-Guest-Token", String.format("%064x", 105))
+                .GET().build();
+        var first = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        var second = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(json(first.get(), 200).path("data").path("userId").asLong()).isEqualTo(105L);
+        assertThat(json(second.get(), 200).path("data").path("userId").asLong()).isEqualTo(105L);
     }
 
     @Test
